@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#1e40af" id="metaThemeColor">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Finanzas Lalo">
+    <meta name="application-name" content="Finanzas Lalo">
+    <meta name="description" content="Gestión de finanzas personales - Ingresos, Egresos, Casa, Inversiones, Terreno">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icons/icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="./icons/icon-152x152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-96x96.png">
+    <title>Finanzas Mensuales - Lalo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        // Configuración de Tailwind para modo oscuro
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; transition: background-color 0.3s ease; }
+        .tab-content { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .dark body { background-color: #0f172a; color: #f1f5f9; }
+        .dark .bg-white { background-color: #1e293b; }
+        .dark .text-gray-800 { color: #f1f5f9; }
+        .dark .text-gray-600 { color: #cbd5e1; }
+        .dark .border-gray-200 { border-color: #334155; }
+        .dark .bg-gray-50 { background-color: #1e293b; }
+        
+        .paid-row { background-color: #f0fdf4; border-left: 4px solid #22c55e; }
+        .dark .paid-row { background-color: #064e3b; border-left: 4px solid #10b981; }
+        
+        .casa-table th, .casa-table td { border: 1px solid #e2e8f0; padding: 8px 4px; text-align: center; min-width: 80px; }
+        .dark .casa-table th, .dark .casa-table td { border-color: #334155; }
+        
+        .fortnight-paid { background-color: #d1fae5; }
+        .dark .fortnight-paid { background-color: #064e3b; }
+
+        .amortization-table input { padding: 0.4rem; text-align: right; border: 1px solid #e5e7eb; border-radius: 4px; width: 100%; font-weight: bold; }
+        .dark .amortization-table input { background-color: #0f172a; border-color: #334155; color: #f1f5f9; }
+        .amortization-table input[readonly] { background-color: #f9fafb; color: #6b7280; cursor: not-allowed; border: none; }
+        .dark .amortization-table input[readonly] { background-color: #1e293b; color: #94a3b8; }
+        
+        .input-interest { color: #dc2626 !important; }
+        .input-capital { color: #16a34a !important; }
+        
+        .credit-card-ui {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.3s ease;
+        }
+        .credit-card-ui:hover { transform: translateY(-5px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); }
+        .chip-card { width: 40px; height: 30px; background: linear-gradient(135deg, #ffd700 0%, #daa520 100%); border-radius: 4px; }
+
+        .house-container { width: 150px; height: 150px; margin: 0 auto 20px; position: relative; }
+        .house-svg { width: 100%; height: 100%; }
+
+        /* ── PWA Install Banner ─────────────────────────────── */
+        #pwa-banner {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999;
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+            color: white; padding: 12px 16px;
+            display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+            transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.16,1,0.3,1);
+            border-top: 1px solid rgba(96,165,250,0.3);
+        }
+        #pwa-banner.visible { transform: translateY(0); }
+        #pwa-banner .banner-text { font-size: 13px; font-weight: 700; }
+        #pwa-banner .banner-sub { font-size: 11px; opacity: 0.8; }
+        #pwa-banner-install {
+            background: #22c55e; color: white; border: none;
+            padding: 10px 18px; border-radius: 20px; font-size: 12px; font-weight: 900;
+            cursor: pointer; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.05em;
+        }
+        #pwa-banner-dismiss {
+            background: transparent; border: none; color: rgba(255,255,255,0.6);
+            font-size: 22px; cursor: pointer; padding: 0 4px; line-height: 1;
+        }
+
+        /* ── Offline indicator ──────────────────────────────── */
+        #offline-indicator {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 10000;
+            background: #f59e0b; color: #1c1917; padding: 7px 16px;
+            text-align: center; font-size: 12px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 0.1em;
+            transform: translateY(-100%); transition: transform 0.3s ease;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        #offline-indicator.visible { transform: translateY(0); }
+
+        /* ── Safe area insets for Android notch ─────────────── */
+        body {
+            padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
+        }
+        header {
+            padding-top: env(safe-area-inset-top);
+        }
+
+        /* ── PWA standalone mode adjustments ────────────────── */
+        @media (display-mode: standalone) {
+            #pwa-banner { display: none !important; }
+            body { padding-top: env(safe-area-inset-top); }
+        }
+
+        /* ── Tablet touch optimizations ─────────────────────── */
+        @media (min-width: 600px) {
+            header nav button, .tab-content button {
+                min-height: 44px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen pb-20 text-gray-800 font-medium">
+
+    <header class="bg-white dark:bg-slate-900 shadow-md sticky top-0 z-50 transition-colors duration-300">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div>
+                    <h1 class="text-2xl font-black dark:text-white">Finanzas <span class="text-blue-600">Lalo</span></h1>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 font-bold" id="currentMonthDisplay">Cargando...</p>
+                </div>
+                <button onclick="toggleTheme()" class="p-2 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-yellow-400 transition-all hover:scale-110 shadow-sm border border-gray-200 dark:border-slate-700">
+                    <i id="themeIcon" class="fas fa-moon"></i>
+                </button>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-gray-400 font-bold uppercase tracking-widest">Saldo Disponible</p>
+                <p class="text-3xl font-black text-green-600 dark:text-green-400" id="globalBalance">$0.00</p>
+            </div>
+        </div>
+        <div class="flex justify-center bg-gray-50 dark:bg-slate-800 border-t border-b dark:border-slate-700 overflow-x-auto">
+            <button onclick="switchTab('ingresos')" id="tab-ingresos" class="flex-1 py-3 px-4 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-green-600 border-b-2 border-transparent transition-all whitespace-nowrap uppercase">INGRESOS</button>
+            <button onclick="switchTab('egresos')" id="tab-egresos" class="flex-1 py-3 px-4 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-red-600 border-b-2 border-transparent transition-all whitespace-nowrap uppercase">EGRESOS</button>
+            <button onclick="switchTab('casa')" id="tab-casa" class="flex-1 py-3 px-4 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-amber-600 border-b-2 border-transparent transition-all whitespace-nowrap uppercase">CASA</button>
+            <button onclick="switchTab('inversion')" id="tab-inversion" class="flex-1 py-3 px-4 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-blue-600 border-b-2 border-transparent transition-all whitespace-nowrap uppercase">AHORRO</button>
+            <button onclick="switchTab('terreno')" id="tab-terreno" class="flex-1 py-3 px-4 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-lime-600 border-b-2 border-transparent transition-all whitespace-nowrap uppercase">TERRENO</button>
+            <button onclick="switchTab('historico')" id="tab-historico" class="flex-1 py-3 px-4 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-yellow-600 border-b-2 border-transparent transition-all whitespace-nowrap uppercase">HISTORIAL</button>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-4">
+        <!-- INGRESOS -->
+        <div id="ingresos" class="tab-content">
+            <div class="bg-white p-6 rounded-xl shadow-lg mb-6 border-l-4 border-green-500">
+                <h2 class="text-lg font-black uppercase mb-4 dark:text-white">Registrar Ingreso</h2>
+                <div class="flex flex-col md:flex-row gap-3 mb-4">
+                    <input type="text" id="incomeDesc" placeholder="Concepto" class="flex-1 p-3 border rounded-lg focus:ring-2 focus:ring-green-400 outline-none dark:bg-slate-900 dark:border-slate-700 dark:text-white font-bold">
+                    <input type="number" id="incomeAmount" placeholder="Monto" class="w-full md:w-36 p-3 border rounded-lg focus:ring-2 focus:ring-green-400 outline-none dark:bg-slate-900 dark:border-slate-700 dark:text-white font-bold">
+                </div>
+                <button onclick="addIncome()" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition font-black shadow-md uppercase tracking-widest">Añadir Ingreso</button>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <h3 class="font-black mb-3 text-lg border-b pb-2 uppercase text-gray-600 dark:text-gray-400">Ingresos del Mes</h3>
+                <ul id="incomeList" class="divide-y divide-gray-100 dark:divide-slate-700 font-bold"></ul>
+            </div>
+        </div>
+
+        <!-- EGRESOS -->
+        <div id="egresos" class="tab-content">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 font-black uppercase tracking-tighter text-center text-[10px]">
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm"><h3 class="text-gray-500 dark:text-gray-400">Total Egresos</h3><p class="text-xl text-gray-800 dark:text-white" id="totalIncurredExpenses">$0.00</p></div>
+                <div class="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl border border-orange-200 dark:border-orange-800/30 text-orange-800 dark:text-orange-400"><h3>Gastos Diarios</h3><p class="text-xl" id="totalDailyExpenses">$0.00</p></div>
+                <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800/30 text-red-800 dark:text-red-400"><h3>Agendados</h3><p class="text-xl" id="totalProgrammedExpenses">$0.00</p></div>
+                <div class="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-xl border border-yellow-200 dark:border-yellow-800/30 text-yellow-800 dark:text-yellow-400"><h3>Pendientes</h3><p class="text-xl" id="totalPendingExpenses">$0.00</p></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border-l-4 border-orange-500 shadow-lg mb-6">
+                <h3 class="font-black text-lg text-orange-800 dark:text-orange-400 mb-2 uppercase">Gasto Diario</h3>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="dailyDesc" placeholder="¿Qué compraste?" class="flex-1 p-3 border rounded-lg font-bold dark:bg-slate-900 dark:border-slate-700 dark:text-white"><input type="number" id="dailyAmount" placeholder="$" class="w-full sm:w-28 p-3 border rounded-lg font-bold dark:bg-slate-900 dark:border-slate-700 dark:text-white"><button onclick="addDailyExpense()" class="bg-orange-600 text-white px-6 py-2 rounded-lg hover:bg-orange-700 font-black shadow-md"><i class="fas fa-plus"></i></button>
+                </div>
+                <ul id="dailyList" class="mt-4 space-y-2 text-sm border-t dark:border-slate-700 pt-3 font-bold text-gray-600 dark:text-gray-400"></ul>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="p-4 bg-white rounded-2xl shadow-xl border border-gray-100 dark:border-slate-700">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-xl font-black uppercase text-gray-800 dark:text-white tracking-tighter"><i class="fas fa-credit-card mr-2 text-red-600"></i>Billetera Electrónica</h3>
+                            <button onclick="toggleModal('modalAddCard')" class="text-xs bg-gray-900 dark:bg-slate-700 text-white px-4 py-2 rounded-full font-black hover:bg-black transition-all uppercase">+ NUEVA TARJETA</button>
+                        </div>
+                        <div id="cardsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-bold uppercase">
+                        <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-purple-500">
+                            <h3 class="font-black text-gray-800 dark:text-white mb-3 text-lg">Servicios</h3>
+                            <div class="space-y-3 mb-4"><select id="serviceType" class="w-full p-3 border rounded-lg text-sm font-bold bg-gray-50 dark:bg-slate-900 dark:border-slate-700 text-gray-700 dark:text-gray-300"><option value="Telefonia">📞 Telefonía</option><option value="Streaming">🎬 Streaming</option><option value="Internet">🌐 Internet</option><option value="Servicios">💧 Luz/Agua</option></select><input type="text" id="serviceName" placeholder="Nombre" class="w-full p-3 border rounded-lg text-sm font-bold dark:bg-slate-900 dark:border-slate-700 dark:text-white"><input type="number" id="serviceAmount" placeholder="Monto" class="w-full p-3 border rounded-lg text-sm font-bold dark:bg-slate-900 dark:border-slate-700 dark:text-white"><button onclick="addFixedExpense('service')" class="w-full bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 font-black uppercase text-xs">Agendar</button></div>
+                            <ul id="serviceList" class="space-y-2 text-sm border-t dark:border-slate-700 pt-3"></ul>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-pink-500">
+                            <h3 class="font-black text-gray-800 dark:text-white mb-3 text-lg">Diversos</h3>
+                            <div class="space-y-3 mb-4"><input type="text" id="miscName" placeholder="Concepto" class="w-full p-3 border rounded-lg text-sm font-bold dark:bg-slate-900 dark:border-slate-700 dark:text-white"><input type="number" id="miscAmount" placeholder="Monto" class="w-full p-3 border rounded-lg text-sm font-bold dark:bg-slate-900 dark:border-slate-700 dark:text-white"><button onclick="addFixedExpense('misc')" class="w-full bg-pink-100 text-pink-700 py-2 rounded-lg hover:bg-pink-200 text-sm font-black transition uppercase tracking-widest text-xs shadow-sm dark:bg-pink-900/30 dark:text-pink-400">Agendar</button></div>
+                            <ul id="miscList" class="space-y-2 text-sm border-t dark:border-slate-700 pt-3"></ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-1">
+                    <div id="expensesSummaryPanel" class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-gray-400 sticky lg:top-24 font-bold">
+                        <h3 class="font-black text-lg uppercase tracking-tighter mb-4 border-b dark:border-slate-700 dark:text-white pb-2"><i class="fas fa-list-check mr-2 text-gray-600 dark:text-gray-400"></i> Resumen Pagos</h3>
+                        <div id="summaryList" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CASA -->
+        <div id="casa" class="tab-content">
+            <div class="flex flex-col items-center mb-8">
+                <div class="house-container">
+                    <svg viewBox="0 0 100 100" class="house-svg" id="visualHouse">
+                        <defs><clipPath id="houseClip"><rect id="houseFillRect" x="0" y="100" width="100" height="100" /></clipPath></defs>
+                        <path d="M10 90 L10 40 L50 10 L90 40 L90 90 Z" fill="#e2e8f0" class="dark:fill-slate-700" stroke="#cbd5e1" stroke-width="2"/>
+                        <rect x="40" y="65" width="20" height="25" fill="#cbd5e1" class="dark:fill-slate-600" />
+                        <path d="M10 90 L10 40 L50 10 L90 40 L90 90 Z" fill="#3b82f6" clip-path="url(#houseClip)"/>
+                        <path d="M10 90 L10 40 L50 10 L90 40 L90 90 Z" fill="none" stroke="#1e293b" class="dark:stroke-slate-400" stroke-width="2"/>
+                    </svg>
+                </div>
+                <p class="text-xs font-black uppercase text-blue-600 dark:text-blue-400 tracking-widest" id="housePercentLabel">0% COMPLETADO</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 text-center font-bold">
+                <div class="bg-amber-50 dark:bg-amber-900/20 p-6 rounded-xl border-l-4 border-amber-500 shadow-md text-amber-800 dark:text-amber-400"><h3 class="text-xs uppercase opacity-70 mb-1 font-black">Total Pagado</h3><p class="text-3xl font-black" id="casaTotalPaid">$0.00</p></div>
+                <div class="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-xl border-l-4 border-blue-500 shadow-md dark:text-blue-400"><h3 class="text-xs uppercase mb-1 opacity-70 font-black">Progreso Quincenas</h3><p class="text-3xl font-black" id="casaFortnightProgress">0 / 480</p><div class="w-full bg-blue-200 dark:bg-blue-800/40 h-2 mt-2 rounded-full overflow-hidden shadow-inner"><div id="casaProgressBar" class="bg-blue-600 h-full transition-all duration-500"></div></div></div>
+            </div>
+            <div id="casaYearsContainer" class="space-y-4 font-bold"></div>
+        </div>
+
+        <!-- AHORRO -->
+        <div id="inversion" class="tab-content font-bold">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 text-center">
+                <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800/40 text-blue-600 dark:text-blue-400 uppercase font-black tracking-tight"><p class="text-xs opacity-80 uppercase font-black">Total Inversión</p><p class="text-2xl font-black" id="totalInvestmentSum">$0.00</p></div>
+                <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-xl border border-green-200 dark:border-green-800/40 text-green-600 dark:text-green-400 uppercase font-black tracking-tight"><p class="text-xs opacity-80 uppercase font-black">Ganancia Mensual</p><p class="text-2xl font-black" id="totalMonthlyGain">$0.00</p></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-blue-500 mb-8">
+                <h2 class="text-xl font-black mb-4 uppercase tracking-tighter text-gray-800 dark:text-white text-center">Portafolio</h2>
+                <div class="flex flex-col md:flex-row gap-3 mb-6 p-4 bg-blue-50 dark:bg-slate-900 rounded-lg">
+                    <input type="text" id="investName" placeholder="Instrumento" class="flex-1 p-3 border rounded-lg font-black dark:bg-slate-800 dark:border-slate-700 dark:text-white"><input type="number" id="investAmount" placeholder="Monto" class="w-full md:w-40 p-3 border rounded-lg font-black dark:bg-slate-800 dark:border-slate-700 dark:text-white"><button onclick="addNewInvestmentType()" class="bg-blue-600 text-white px-6 py-2 rounded-lg font-black shadow-sm uppercase text-xs">+ Agregar</button>
+                </div>
+                <div class="overflow-x-auto font-black text-gray-700 dark:text-gray-300">
+                    <table class="w-full text-sm text-left"><thead class="text-xs uppercase bg-gray-50 dark:bg-slate-800 font-black border-b dark:border-slate-700"><tr><th class="px-4 py-2">Instrumento</th><th class="px-4 py-2 text-right">Mes Ant.</th><th class="px-4 py-2 text-right">Valor Actual</th><th class="px-4 py-2 text-right">Dif.</th></tr></thead><tbody id="investmentTable"></tbody></table>
+                </div>
+                <div class="border-t dark:border-slate-700 pt-8 mt-8">
+                    <h3 class="text-lg font-black text-center uppercase mb-6 dark:text-white tracking-tighter">Distribución de Activos</h3>
+                    <div class="flex flex-col md:flex-row gap-8 items-center justify-center">
+                        <div class="w-64 h-64"><canvas id="portfolioPieChart"></canvas></div>
+                        <div class="w-full md:w-1/2 overflow-hidden border dark:border-slate-700 rounded-xl shadow-sm"><table class="min-w-full divide-y divide-gray-200 dark:divide-slate-700 font-bold"><thead class="bg-gray-50 dark:bg-slate-800 text-[10px] uppercase font-black"><tr><th class="px-4 py-2 text-left dark:text-gray-400">Instrumento</th><th class="px-4 py-2 text-right dark:text-gray-400">Monto</th><th class="px-4 py-2 text-right dark:text-gray-400">%</th></tr></thead><tbody id="portfolioStatsTable" class="bg-white dark:bg-slate-900 divide-y divide-gray-100 dark:divide-slate-700 text-sm uppercase"></tbody></table></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TERRENO -->
+        <div id="terreno" class="tab-content font-bold">
+            <div class="bg-gradient-to-r from-lime-500 to-green-600 p-6 rounded-2xl shadow-xl text-white font-bold mb-6">
+                <div class="flex flex-col md:flex-row justify-between items-center text-center md:text-left tracking-tight font-black">
+                    <div class="mb-4 md:mb-0 uppercase tracking-tighter opacity-90"><h2 class="text-lg font-black">Deuda Inicial Terreno</h2><p class="text-xs opacity-70">Capital base del contrato</p></div>
+                    <div class="relative"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-black text-lime-900">$</span><input type="number" id="totalDebtInput" class="pl-10 pr-4 py-3 bg-white/20 border-2 border-white/30 rounded-xl text-2xl font-black text-white focus:outline-none w-64 text-right font-black" placeholder="0.00" onblur="updateTotalDebt(this.value)"></div>
+                </div>
+                <div class="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-white/20 text-center uppercase tracking-tighter">
+                    <div><p class="text-[10px] opacity-80 uppercase font-black">Capital Pagado</p><p id="paidCapitalDisplay" class="text-xl font-black">$0.00</p></div>
+                    <div><p class="text-[10px] opacity-80 uppercase font-black">Pendiente</p><p id="pendingCapitalDisplay" class="text-xl font-black">$0.00</p></div>
+                    <div><p class="text-[10px] opacity-80 uppercase font-black">Progreso</p><p id="progressPercentageDisplay" class="text-xl font-black">0%</p></div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-lime-500 mb-8">
+                <h3 class="text-lg font-black text-center uppercase mb-6 dark:text-white tracking-tighter">Análisis de Pagos (Capital vs Interés)</h3>
+                <div class="flex flex-col md:flex-row gap-8 items-center">
+                    <div class="w-full md:w-1/2 h-64"><canvas id="landDebtDoughnutChart"></canvas></div>
+                    <div class="w-full md:w-1/2"><div class="bg-gray-50 dark:bg-slate-900 rounded-xl p-4 border dark:border-slate-700 shadow-inner"><table class="w-full text-xs uppercase font-black font-bold">
+                        <tr class="border-b dark:border-slate-700"><td class="py-2 text-gray-500">Interés Pagado:</td><td class="text-right text-red-600" id="statInterestPaid">$0.00</td></tr>
+                        <tr class="border-b dark:border-slate-700"><td class="py-2 text-gray-500">Capital Pagado:</td><td class="text-right text-green-600" id="statCapitalPaid">$0.00</td></tr>
+                        <tr class="border-b dark:border-slate-700"><td class="py-2 text-gray-500">Capital Pendiente:</td><td class="text-right text-blue-600" id="statPendingCapital">$0.00</td></tr>
+                        <tr class="bg-gray-100 dark:bg-slate-800 font-black text-sm"><td class="py-3 dark:text-white">Total Pagado (C+I):</td><td class="text-right dark:text-white" id="statTotalOutflow">$0.00</td></tr>
+                    </table></div></div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-lg mb-6 overflow-x-auto">
+                <h3 class="font-black dark:text-white mb-4 flex items-center uppercase tracking-tighter font-black"><i class="fas fa-table mr-2 text-lime-600"></i>Amortización</h3>
+                <table class="min-w-full text-xs text-left text-gray-600 dark:text-gray-300 border-collapse font-bold tracking-tight">
+                    <thead class="bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-400 uppercase font-black">
+                        <tr><th class="px-2 py-3 text-center">#</th><th class="px-2 py-3 text-right">Interés</th><th class="px-2 py-3 text-right">Capital</th><th class="px-2 py-3 text-right font-black">Saldo</th><th class="px-2 py-3 text-center">Fecha</th><th class="px-2 py-3 text-right font-black">Total Pago</th><th class="px-2 py-3 text-center">Acción</th></tr>
+                    </thead>
+                    <tbody id="amortizationTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- HISTORIAL -->
+        <div id="historico" class="tab-content font-bold">
+            <h2 class="text-xl font-bold mb-6 dark:text-white flex items-center uppercase tracking-widest font-black"><i class="fas fa-history mr-2 text-yellow-600"></i>Historial</h2>
+            <div id="historyContainer" class="space-y-4"></div>
+            <p class="text-center text-gray-400 mt-12 hidden font-black opacity-60 uppercase" id="noHistoryMessage">No hay registros previos.</p>
+        </div>
+
+        <div class="mt-10 border-t dark:border-slate-700 pt-6 text-center tracking-tighter font-black uppercase">
+            <button onclick="closeMonth()" class="bg-gray-900 dark:bg-slate-700 text-white px-8 py-3 rounded-xl hover:scale-105 transition-all shadow-xl uppercase tracking-widest text-sm font-black">Cerrar Mes Actual</button>
+            <div class="mt-4"><button onclick="resetAllData()" class="text-xs text-red-500 underline hover:text-red-600 transition tracking-tighter opacity-60 font-black">Borrar Todo</button></div>
+        </div>
+    </main>
+
+    <!-- Modales -->
+    <div id="modalAddCard" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] p-4 font-black">
+        <div class="bg-white p-6 rounded-xl w-full max-w-md shadow-2xl font-black uppercase tracking-tight dark:bg-slate-900">
+            <h3 class="text-lg font-black mb-4 dark:text-white">Nueva Tarjeta</h3>
+            <div class="space-y-3"><input type="text" id="cardName" placeholder="Nombre" class="w-full p-3 border rounded-lg font-bold dark:bg-slate-800 dark:border-slate-700 dark:text-white"><input type="number" id="cardLimit" placeholder="Límite" class="w-full p-3 border rounded-lg font-bold dark:bg-slate-800 dark:border-slate-700 dark:text-white"><input type="number" id="cardCutoff" placeholder="Día Corte" class="w-full p-3 border rounded-lg font-bold dark:bg-slate-800 dark:border-slate-700 dark:text-white"><input type="color" id="cardColor" value="#ef4444" class="w-full h-10 p-1 border rounded-lg"></div>
+            <div class="mt-6 flex justify-end gap-3"><button onclick="toggleModal('modalAddCard')" class="px-4 py-2 border rounded-lg dark:text-white uppercase text-xs">Cerrar</button><button onclick="createNewCard()" class="px-4 py-2 bg-red-600 text-white rounded-lg font-black uppercase text-xs">Guardar</button></div>
+        </div>
+    </div>
+    <div id="modalCardExpense" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] p-4 font-black">
+        <div class="bg-white p-6 rounded-xl w-full max-w-md shadow-2xl dark:bg-slate-900">
+            <h3 class="text-lg mb-4 text-gray-800 dark:text-white font-black uppercase" id="modalCardTitle">Nuevo Gasto</h3>
+            <input type="hidden" id="activeCardId">
+            <div class="space-y-3 font-black"><select id="cardExpenseType" class="w-full p-3 border rounded-lg font-black dark:bg-slate-800 dark:border-slate-700 dark:text-white" onchange="toggleMSIField()"><option value="fijo">Pago Único</option><option value="msi">Meses Sin Intereses</option></select><div id="msiContainer" class="hidden"><input type="number" id="cardMSIMonths" placeholder="Meses" class="w-full p-3 border rounded-lg font-bold dark:bg-slate-800 dark:border-slate-700 dark:text-white"></div><input type="text" id="cardExpenseDesc" placeholder="Descripción" class="w-full p-3 border rounded-lg font-black dark:bg-slate-800 dark:border-slate-700 dark:text-white"><input type="date" id="cardExpenseDate" class="w-full p-3 border rounded-lg font-black dark:bg-slate-800 dark:border-slate-700 dark:text-white"><input type="number" id="cardExpenseAmount" placeholder="Monto Total" class="w-full p-3 border rounded-lg font-black dark:bg-slate-800 dark:border-slate-700 dark:text-white"></div>
+            <div class="mt-6 flex justify-end gap-3"><button onclick="toggleModal('modalCardExpense')" class="px-4 py-2 border rounded-lg text-gray-600 dark:text-white uppercase text-xs">Cerrar</button><button onclick="addExpenseToCard()" class="px-4 py-2 bg-blue-600 text-white rounded-lg shadow-md text-xs uppercase font-black">Registrar</button></div>
+        </div>
+    </div>
+    <div id="customModal" class="fixed inset-0 bg-black/70 hidden flex items-center justify-center z-[200] p-4 font-black">
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-xl w-full max-w-sm shadow-2xl text-center"><h3 class="text-xl uppercase mb-4 dark:text-white font-black" id="customModalTitle"></h3><p class="mb-6 font-bold dark:text-gray-300" id="customModalMessage"></p><div id="customModalButtons" class="flex justify-center gap-3"></div></div>
+    </div>
+
+    <script>
+        // --- ESTADO GLOBAL ---
+        let data = { balance: 0, monthIndex: 10, year: 2025, previousMonthBalance: 0, incomes: [], dailyExpenses: [], fixedExpenses: [], cards: [], investments: [], history: [], landPayment: { totalDebt: 0, payments: [] }, casa: { years: {} }, casaCollapsedStates: {}, theme: 'light' };
+        const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        let landDoughnutChartInstance = null;
+        let portfolioPieChartInstance = null;
+
+        // --- FUNCIONES CORE ---
+        function formatCurrency(n) { return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n || 0); }
+        function toggleModal(id) { const m = document.getElementById(id); if(m) m.classList.toggle('hidden'); }
+        function toggleMSIField() { const c = document.getElementById('msiContainer'); if(c) c.classList.toggle('hidden', document.getElementById('cardExpenseType').value !== 'msi'); }
+        function toggleHistoryDetail(id) { const el = document.getElementById(id); if(el) el.classList.toggle('hidden'); const icon = document.getElementById('icon-' + id); if(icon) icon.classList.toggle('rotate-180'); }
+        
+        function saveData() { localStorage.setItem('laloFinanzasData', JSON.stringify(data)); updateUI(); }
+
+        function initializeCasaData() {
+            if (!data.casa.years) data.casa.years = {};
+            data.casa.years[2025] = Array(24).fill(null).map((_, i) => ({ active: i >= 22, amount: 0, paid: false }));
+            let pCount = 2; let cy = 2026;
+            while (pCount < 480) {
+                data.casa.years[cy] = Array(24).fill(null).map(() => { const ok = pCount < 480; if(ok) pCount++; return { active: ok, amount: 0, paid: false }; });
+                data.casaCollapsedStates[cy] = true; cy++;
+            }
+        }
+
+        function initializePayments() {
+            if (!data.landPayment.payments || data.landPayment.payments.length === 0) {
+                data.landPayment = { totalDebt: 0, payments: Array(84).fill(null).map((_, i) => ({ id: i + 1, interestPayment: 0, principalPayment: 0, actualDate: '', isPaid: false })) };
+            }
+        }
+
+        // --- TEMA ---
+        function toggleTheme() {
+            data.theme = data.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+            saveData();
+        }
+
+        function applyTheme() {
+            if (data.theme === 'dark') {
+                document.documentElement.classList.add('dark');
+                if (document.getElementById('themeIcon')) document.getElementById('themeIcon').className = 'fas fa-sun';
+            } else {
+                document.documentElement.classList.remove('dark');
+                if (document.getElementById('themeIcon')) document.getElementById('themeIcon').className = 'fas fa-moon';
+            }
+        }
+
+        // --- RENDERIZADORES ---
+        function renderIncomeList() {
+            const el = document.getElementById('incomeList'); if(!el) return;
+            el.innerHTML = data.incomes.length ? '' : '<li class="text-center py-4 text-gray-400 uppercase text-xs">Sin registros</li>';
+            data.incomes.forEach((inc, idx) => {
+                el.innerHTML += `<li class="flex justify-between py-2 text-sm font-bold border-b border-gray-50 dark:border-slate-700 last:border-0 font-black"><span class="dark:text-white">${inc.desc}</span> <div class="flex items-center gap-3"><span class="text-green-600 dark:text-green-400">+${formatCurrency(inc.amount)}</span> <button onclick="deleteIncome(${idx})" class="text-red-300 hover:text-red-500"><i class="fas fa-trash"></i></button></div></li>`;
+            });
+        }
+
+        function renderEgresosUI() {
+            const dv = (data.dailyExpenses || []).reduce((s, e) => s + (e.amount || 0), 0);
+            const fp = (data.fixedExpenses || []).filter(e => e.paid).reduce((s, e) => s + (e.amount || 0), 0);
+            const fn = (data.fixedExpenses || []).filter(e => !e.paid).reduce((s, e) => s + (e.amount || 0), 0);
+            let cp = 0, cn = 0;
+            data.cards.forEach(c => {
+                let m = (c.expenses || []).reduce((s, e) => s + (e.isActive ? (e.totalAmount / (e.totalMonths || 1)) : 0), 0);
+                if (c.paidThisMonth) cp += m; else cn += m;
+            });
+            const sV = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = formatCurrency(v); };
+            sV('totalDailyExpenses', dv); sV('totalIncurredExpenses', dv + fp + cp); sV('totalProgrammedExpenses', fp + fn + cp + cn); sV('totalPendingExpenses', fn + cn);
+            const cont = document.getElementById('cardsContainer'); if(!cont) return; cont.innerHTML = '';
+            data.cards.forEach(card => {
+                let debt = card.expenses.reduce((s, e) => s + (e.isActive ? (e.totalAmount - ((e.totalAmount/(e.totalMonths||1)) * (e.monthsPaid||0))) : 0), 0);
+                let monthly = card.expenses.reduce((s, e) => s + (e.isActive ? (e.totalAmount / (e.totalMonths || 1)) : 0), 0);
+                let expH = card.expenses.filter(e => e.isActive).map(exp => `<div class="flex justify-between items-center py-1.5 border-b border-white/10 last:border-0"><div class="flex flex-col"><span class="text-[10px] uppercase font-black opacity-90">${exp.desc}</span><span class="text-[9px] opacity-60">${exp.type === 'msi' ? `Mes ${exp.monthsPaid+1}/${exp.totalMonths}` : 'Cargo'}</span></div><div class="flex items-center gap-3"><span class="text-[10px] font-black">${formatCurrency(exp.totalAmount/(exp.totalMonths||1))}</span> <button onclick="deleteCardExpense(${card.id}, ${exp.id})" class="text-white/40 hover:text-white"><i class="fas fa-times-circle text-[10px]"></i></button></div></div>`).join('');
+                cont.innerHTML += `<div class="credit-card-ui p-5 rounded-2xl text-white shadow-xl flex flex-col justify-between" style="background-color:${card.color || '#1e293b'}"><div class="flex justify-between items-start mb-4"><div><span class="text-[9px] uppercase tracking-widest opacity-70">Billetera</span><h4 class="text-lg font-black">${card.name}</h4></div><div class="chip-card"></div></div><div class="mb-4"><span class="text-[9px] uppercase tracking-widest opacity-70">Total Mes</span><div class="text-3xl font-black">${formatCurrency(monthly)}</div></div><div class="mt-auto pt-3 border-t border-white/20"><div class="flex justify-between text-[9px] uppercase font-black mb-3"><div>DEUDA: ${formatCurrency(debt)}</div><div>DISP: ${formatCurrency(card.limit-debt)}</div></div><div class="mb-4 bg-black/20 rounded-lg p-2">${expH || '<p class="text-[9px] opacity-40 text-center py-1">Sin cargos</p>'}</div><div class="flex gap-2"><button onclick="openCardExpenseModal(${card.id})" class="flex-1 bg-white/20 hover:bg-white/30 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">+ GASTO</button><button onclick="payCardMonth(${card.id}, ${monthly})" class="flex-1 ${card.paidThisMonth?'bg-green-500':'bg-white text-slate-900'} py-2 rounded-xl text-[9px] font-black uppercase" ${card.paidThisMonth?'disabled':''}>${card.paidThisMonth?'PAGADA':'LIQUIDAR'}</button></div></div></div>`;
+            });
+            const rFix = (cat, id) => {
+                const el = document.getElementById(id); if(!el) return; el.innerHTML = '';
+                data.fixedExpenses.filter(e => e.category === cat).forEach(e => {
+                    el.innerHTML += `<li class="flex justify-between items-center py-2 text-xs border-b border-gray-50 dark:border-slate-700 font-black"><span class="dark:text-white">${e.name}</span> <div class="flex items-center gap-3"><b>${formatCurrency(e.amount)}</b> <button onclick="payFixedExpense(${e.id})" ${e.paid ? 'disabled' : ''}>${e.paid ? '✅' : '💰'}</button> <button onclick="removeFixedExpense(${e.id})" class="text-red-300 hover:text-red-500 transition font-black"><i class="fas fa-trash-alt"></i></button></div></li>`;
+                });
+            };
+            rFix('service', 'serviceList'); rFix('misc', 'miscList');
+            const dl = document.getElementById('dailyList'); if(dl) { dl.innerHTML = ''; data.dailyExpenses.forEach((e, idx) => { dl.innerHTML += `<li class="flex justify-between py-1 text-xs border-b border-gray-50 dark:border-slate-700 font-bold uppercase"><span class="dark:text-white">${e.desc}</span><div class="flex gap-3"><span class="text-red-600 dark:text-red-400">-${formatCurrency(e.amount)}</span> <button onclick="deleteDailyExpense(${idx})" class="text-red-200 hover:text-red-500"><i class="fas fa-trash"></i></button></div></li>`; }); }
+        }
+
+        function renderInvestmentUI() {
+            const tbl = document.getElementById('investmentTable'); if(!tbl) return;
+            const sum = data.investments.reduce((s, i) => s + (i.currentAmount || 0), 0);
+            if(document.getElementById('totalInvestmentSum')) document.getElementById('totalInvestmentSum').textContent = formatCurrency(sum);
+            tbl.innerHTML = '';
+            data.investments.forEach(i => {
+                const diff = (i.currentAmount || 0) - (i.prevMonthAmount || 0);
+                tbl.innerHTML += `<tr class="border-b dark:border-slate-700 font-black"><td class="px-4 py-3 dark:text-white">${i.name}</td><td class="px-4 py-3 text-right dark:text-slate-400">${formatCurrency(i.prevMonthAmount)}</td><td class="px-4 py-3 text-right"><input type="number" value="${i.currentAmount}" class="w-24 text-right bg-blue-50 dark:bg-slate-800 rounded p-1 outline-none text-blue-900 dark:text-blue-400 font-bold" onblur="updateInvestmentAmount('${i.name}', this.value)"></td><td class="px-4 py-3 text-right ${diff>=0?'text-green-600':'text-red-600'}">${formatCurrency(diff)}</td></tr>`;
+            });
+            renderPortfolioSummary(sum);
+        }
+
+        function renderPortfolioSummary(total) {
+            const ctx = document.getElementById('portfolioPieChart');
+            const table = document.getElementById('portfolioStatsTable');
+            if (!ctx || !table) return;
+            if (portfolioPieChartInstance) portfolioPieChartInstance.destroy();
+            const labels = data.investments.map(i => i.name);
+            const amounts = data.investments.map(i => i.currentAmount || 0);
+            if(labels.length === 0) { table.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-400">Sin datos</td></tr>'; return; }
+            portfolioPieChartInstance = new Chart(ctx.getContext('2d'), { type: 'doughnut', data: { labels, datasets: [{ data: amounts, backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#f97316', '#06b6d4', '#475569'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } } });
+            table.innerHTML = data.investments.map(i => {
+                const pct = total > 0 ? ((i.currentAmount / total) * 100).toFixed(1) : 0;
+                return `<tr><td class="px-4 py-2 dark:text-white">${i.name}</td><td class="px-4 py-2 text-right font-black dark:text-slate-300">${formatCurrency(i.currentAmount)}</td><td class="px-4 py-2 text-right opacity-60 dark:text-gray-400">${pct}%</td></tr>`;
+            }).join('');
+        }
+
+        function renderLandDebtSummary() {
+            let tInt = 0; let tCap = 0;
+            data.landPayment.payments.forEach(p => { if(p.isPaid) { tInt += (p.interestPayment || 0); tCap += (p.principalPayment || 0); } });
+            const pnd = (data.landPayment.totalDebt || 0) - tCap;
+            const tOut = tInt + tCap;
+            const sV = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = formatCurrency(v); };
+            sV('statInterestPaid', tInt); sV('statCapitalPaid', tCap); sV('statPendingCapital', pnd); sV('statTotalOutflow', tOut);
+            const ctxL = document.getElementById('landDebtDoughnutChart'); if (!ctxL) return;
+            if (landDoughnutChartInstance) landDoughnutChartInstance.destroy();
+            landDoughnutChartInstance = new Chart(ctxL.getContext('2d'), { type: 'doughnut', data: { labels: ['Cap. Pagado', 'Int. Pagado', 'Cap. Pendiente'], datasets: [{ data: [tCap, tInt, pnd], backgroundColor: ['#16a34a', '#dc2626', '#3b82f6'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom', labels: { color: data.theme === 'dark' ? '#cbd5e1' : '#64748b' } } } } });
+        }
+
+        function renderTerrenoTab() {
+            const body = document.getElementById('amortizationTableBody'); if(!body) return; body.innerHTML = '';
+            let capTotal = 0; let currentBal = data.landPayment.totalDebt || 0;
+            data.landPayment.payments.forEach(p => {
+                const balanceRow = Math.max(0, currentBal - p.principalPayment); currentBal = balanceRow;
+                if (p.isPaid) capTotal += p.principalPayment;
+                const bClr = p.isPaid ? 'bg-green-600' : 'bg-blue-600 hover:bg-blue-700';
+                body.innerHTML += `<tr class="${p.isPaid ? 'paid-row font-black' : ''} text-xs font-bold border-b dark:border-slate-700"><td class="text-center py-2 dark:text-gray-300">${p.id}</td><td class="text-right font-black"><input type="number" class="w-full text-right bg-transparent outline-none input-interest font-black" value="${p.interestPayment}" onblur="updateAmortizationCell(${p.id},'interestPayment',this.value)" ${p.isPaid?'readonly':''}></td><td class="text-right font-black"><input type="number" class="w-full text-right bg-transparent outline-none input-capital font-black" value="${p.principalPayment}" onblur="updateAmortizationCell(${p.id},'principalPayment',this.value)" ${p.isPaid?'readonly':''}></td><td class="text-right dark:text-white font-black">${formatCurrency(balanceRow)}</td><td class="text-center dark:text-gray-400 font-black">${p.actualDate || '-'}</td><td class="text-blue-600 dark:text-blue-400 text-right font-black">${formatCurrency(p.principalPayment + p.interestPayment)}</td><td class="text-center"><button onclick="markPaymentPaid(${p.id})" class="${bClr} text-white px-2 py-1 rounded text-[10px] font-black">${p.isPaid?'OK':'PAGAR'}</button></td></tr>`;
+            });
+            renderLandDebtSummary();
+            if(document.getElementById('paidCapitalDisplay')) {
+                let cpT = data.landPayment.payments.filter(p=>p.isPaid).reduce((s,p)=>s+p.principalPayment,0);
+                document.getElementById('paidCapitalDisplay').textContent = formatCurrency(cpT);
+                document.getElementById('pendingCapitalDisplay').textContent = formatCurrency(data.landPayment.totalDebt - cpT);
+                document.getElementById('progressPercentageDisplay').textContent = `${((cpT/(data.landPayment.totalDebt||1))*100).toFixed(1)}%`;
+            }
+            if(document.getElementById('totalDebtInput')) document.getElementById('totalDebtInput').value = data.landPayment.totalDebt || '';
+        }
+
+        function renderCasaTab() {
+            const cont = document.getElementById('casaYearsContainer'); if(!cont) return; cont.innerHTML = '';
+            let money = 0, pCount = 0;
+            Object.keys(data.casa.years).sort().forEach(yr => {
+                const yrD = data.casa.years[yr];
+                let yrP = yrD.filter(q => q.active && q.paid).length; let yrA = yrD.filter(q => q.active).length;
+                yrD.forEach(q => { if(q.active && q.paid) { money += (q.amount || 0); pCount++; } });
+                const col = data.casaCollapsedStates[yr]; const bg = (yrP === yrA && yrA > 0) ? 'bg-green-600 text-white font-black' : 'bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200';
+                cont.innerHTML += `<div class="bg-white dark:bg-slate-900 rounded-xl shadow border dark:border-slate-700 overflow-hidden mb-3 font-black"><button onclick="toggleCasaYear(${yr})" class="w-full p-4 flex justify-between items-center transition ${bg} uppercase font-black"><span class="text-xl font-black">${yr} <span class="ml-3 text-[10px] bg-black/10 px-2 py-1 rounded-full font-black">${yrP} / ${yrA} pagadas</span></span><i class="fas fa-chevron-${col ? 'down' : 'up'}"></i></button><div class="${col ? 'hidden' : 'p-4 overflow-x-auto'}"><table class="min-w-full casa-table text-[10px] font-black uppercase text-gray-700 dark:text-gray-400"><thead><tr class="bg-amber-500 text-white"><tr>${months.map(m => `<th colspan="2" class="p-2 border-r border-amber-600/30 font-black uppercase">${m.substring(0,3)}</th>`).join('')}</tr></thead><tbody><tr>${yrD.map((q, idx) => !q.active ? '<td class="bg-gray-100 dark:bg-slate-800/50 opacity-30"></td>' : `<td class="${q.paid?'fortnight-paid':''} p-1 font-black uppercase"><input type="number" value="${q.amount||''}" onblur="updateCasaAmount(${yr},${idx},this.value)" class="w-full text-center font-black bg-transparent outline-none mb-1 dark:text-white" placeholder="$"><button onclick="toggleCasaPaid(${yr},${idx})" class="w-full py-1 rounded font-black text-[9px] uppercase ${q.paid?'bg-green-600 text-white shadow-sm font-black':'bg-gray-200 dark:bg-slate-700 text-gray-400'}">${q.paid?'OK':'PAGAR'}</button></td>`).join('')}</tr></tbody></table></div></div>`;
+            });
+            if(document.getElementById('casaTotalPaid')) document.getElementById('casaTotalPaid').textContent = formatCurrency(money);
+            if(document.getElementById('casaFortnightProgress')) document.getElementById('casaFortnightProgress').textContent = `${pCount} / 480`;
+            const pb = document.getElementById('casaProgressBar'); if(pb) pb.style.width = `${(pCount/480)*100}%`;
+            const hF = document.getElementById('houseFillRect');
+            const hL = document.getElementById('housePercentLabel');
+            if (hF) { const pct = (pCount / 480) * 100; hF.setAttribute('y', 100 - pct); if (hL) hL.textContent = `${pct.toFixed(1)}% COMPLETADO`; }
+        }
+
+        function renderExpensesSummary() {
+            const list = document.getElementById('summaryList'); if(!list) return; list.innerHTML = '';
+            (data.fixedExpenses || []).forEach(e => { list.innerHTML += `<div class="flex justify-between text-[11px] font-bold uppercase tracking-widest border-b border-gray-100 dark:border-slate-700 pb-1 font-black"><span class="dark:text-white">${e.name}</span> <span class="${e.paid ? 'text-green-600' : 'text-red-600'} font-black">${formatCurrency(e.amount)}</span></div>`; });
+            (data.cards || []).forEach(c => {
+                let m = (c.expenses || []).reduce((s, e) => s + (e.isActive ? (e.totalAmount / (e.totalMonths || 1)) : 0), 0);
+                if (m > 0) list.innerHTML += `<div class="flex justify-between text-[11px] font-bold uppercase tracking-widest text-blue-700 dark:text-blue-400 border-b border-gray-100 dark:border-slate-700 font-black"><span>TC ${c.name}</span> <span class="${c.paidThisMonth ? 'text-green-600' : 'text-red-600'} font-black uppercase font-black uppercase">${formatCurrency(m)}</span></div>`;
+            });
+        }
+
+        function renderHistory() {
+            const cont = document.getElementById('historyContainer'); if(!cont) return; cont.innerHTML = '';
+            document.getElementById('noHistoryMessage').classList.toggle('hidden', data.history.length > 0);
+            data.history.slice().reverse().forEach((h, hIdx) => {
+                const tInc = (h.incomes || []).reduce((s, i) => s + i.amount, 0); const tDay = (h.dailyExpenses || []).reduce((s, e) => s + e.amount, 0);
+                const tFix = (h.fixedExpenses || []).reduce((s, e) => s + e.amount, 0); let tCard = 0; h.cards?.forEach(c => { if(c.paidThisMonth) tCard += (c.expenses || []).reduce((s, e) => s + (e.isActive ? (e.totalAmount / (e.totalMonths || 1)) : 0), 0); });
+                const tEg = tDay + tFix + tCard; const iSum = (h.investments || []).reduce((s, i) => s + i.currentAmount, 0);
+                const lDebt = h.landPayment ? (h.landPayment.totalDebt - h.landPayment.payments.filter(p => p.isPaid).reduce((s, p) => s + p.principalPayment, 0)) : 0;
+                const detId = `hist-det-view-${hIdx}`;
+                cont.innerHTML += `<div class="bg-white dark:bg-slate-900 rounded-xl shadow border dark:border-slate-700 overflow-hidden font-black text-gray-800 dark:text-gray-200 uppercase tracking-tighter mb-4 font-black"><div class="flex items-center justify-between bg-gray-50 dark:bg-slate-800 p-4 border-b dark:border-slate-700"><button onclick="toggleHistoryDetail('${detId}')" class="flex-1 text-left flex justify-between items-center font-black"><span>${h.monthName} ${h.year}</span><i id="icon-${detId}" class="fas fa-chevron-down text-blue-600 transition-transform"></i></button><button onclick="downloadCSV(${hIdx})" class="bg-green-600 text-white p-2 rounded-lg text-xs ml-4"><i class="fas fa-file-excel"></i></button></div><div id="${detId}" class="hidden p-6 space-y-6 bg-white dark:bg-slate-900 font-black"><div class="grid grid-cols-2 lg:grid-cols-4 gap-4"><div class="bg-gray-100 dark:bg-slate-800 p-3 rounded-lg text-center font-black"><p class="text-[9px] uppercase mb-1">Inicial</p><p class="text-sm font-black">${formatCurrency(h.previousMonthBalance)}</p></div><div class="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg border dark:border-green-800/30 text-center font-black"><p class="text-[9px] uppercase mb-1">Ingresos</p><p class="text-sm font-black text-green-600 dark:text-green-400">+${formatCurrency(tInc)}</p></div><div class="bg-red-50 dark:bg-red-900/20 p-3 rounded-lg border dark:border-red-800/30 text-center font-black"><p class="text-[9px] uppercase mb-1">Egresos</p><p class="text-sm font-black text-red-600 dark:text-red-400">-${formatCurrency(tEg)}</p></div><div class="bg-gray-800 p-3 rounded-lg text-white text-center shadow-lg font-black"><p class="text-[9px] uppercase opacity-60 mb-1">Final</p><p class="text-sm font-black">${formatCurrency(h.finalBalance)}</p></div></div><div class="bg-blue-50 dark:bg-blue-900/10 p-4 rounded-lg border dark:border-blue-900/30 grid grid-cols-1 md:grid-cols-2 gap-4 text-center"><div><p class="text-[9px] text-blue-800 dark:text-blue-400 font-black">Inversión</p><p class="text-base font-black">${formatCurrency(iSum)}</p></div><div><p class="text-[9px] text-blue-800 dark:text-blue-400 font-black">Deuda Terreno</p><p class="text-base font-black">${formatCurrency(lDebt)}</p></div></div><div class="space-y-2">${createSection(detId+'-ing','INGRESOS','bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300',h.incomes.map(i=>`<div class="flex justify-between"><span>${i.desc}</span><span>${formatCurrency(i.amount)}</span></div>`).join('')||'Sin datos')}${createSection(detId+'-egr','GASTOS DIARIOS','bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300',h.dailyExpenses.map(e=>`<div class="flex justify-between"><span>${e.desc}</span><span>${formatCurrency(e.amount)}</span></div>`).join('')||'Sin datos')}${createSection(detId+'-fij','FIJOS Y TARJETAS','bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300',(h.fixedExpenses||[]).map(e=>`<div class="flex justify-between font-black uppercase"><span>${e.name}</span><span>${formatCurrency(e.amount)}</span></div>`).join('')+(h.cards||[]).map(c=>`<div class="flex justify-between text-blue-700 dark:text-blue-400 font-black uppercase"><span>TC ${c.name}</span><span>${c.paidThisMonth?'PAGADA':'$0.00'}</span></div>`).join(''))}${createSection(detId+'-inv','PORTAFOLIO','bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300',h.investments.map(i=>`<div class="flex justify-between font-black uppercase"><span>${i.name}</span><span>${formatCurrency(i.currentAmount)}</span></div>`).join('')||'Sin datos')}</div></div></div>`;
+            });
+        }
+
+        function createSection(id, title, classes, content) {
+            return `<div class="border rounded overflow-hidden dark:border-slate-700"><button onclick="toggleHistoryDetail('${id}')" class="w-full text-left p-2 text-[10px] font-black flex justify-between items-center ${classes}">${title} <i class="fas fa-plus text-[8px]"></i></button><div id="${id}" class="hidden p-3 bg-white dark:bg-slate-900 space-y-1 text-xs font-bold font-black uppercase dark:text-gray-300">${content}</div></div>`;
+        }
+
+        // --- HANDLERS (DATA) ---
+        function addIncome() { const d = document.getElementById('incomeDesc'), a = document.getElementById('incomeAmount'); const vD = d.value.trim(), vA = parseFloat(a.value); if(vD && vA > 0){ data.incomes.push({desc:vD, amount:vA}); data.balance += vA; d.value=''; a.value=''; saveData(); } }
+        function deleteIncome(idx) { data.balance -= data.incomes[idx].amount; data.incomes.splice(idx, 1); saveData(); }
+        function addDailyExpense() { const d = document.getElementById('dailyDesc'), a = document.getElementById('dailyAmount'); const vD = d.value.trim(), vA = parseFloat(a.value); if(vD && vA > 0){ data.dailyExpenses.push({desc:vD, amount:vA}); data.balance -= vA; d.value=''; a.value=''; saveData(); } }
+        function deleteDailyExpense(idx) { data.balance += data.dailyExpenses[idx].amount; data.dailyExpenses.splice(idx, 1); saveData(); }
+        function addFixedExpense(c) { const p = c==='service'?'service':'misc'; const n = document.getElementById(`${p}Name`), a = document.getElementById(`${p}Amount`); const vN = n.value.trim(), vA = parseFloat(a.value), t = c==='service'?document.getElementById('serviceType').value:'Diverso'; if(vN && vA > 0){ if(!data.fixedExpenses) data.fixedExpenses = []; data.fixedExpenses.push({id:Date.now(), category:c, type:t, name:vN, amount:vA, paid:false}); n.value=''; a.value=''; saveData(); } }
+        function payFixedExpense(id) { const e = data.fixedExpenses.find(x => x.id===id); if(e && !e.paid){ e.paid=true; data.balance -= e.amount; saveData(); } }
+        function removeFixedExpense(id) { data.fixedExpenses = data.fixedExpenses.filter(e => e.id !== id); saveData(); }
+        function createNewCard() { const n = document.getElementById('cardName').value, l = parseFloat(document.getElementById('cardLimit').value), c = parseInt(document.getElementById('cardCutoff').value), cl = document.getElementById('cardColor').value; if(n && l && c){ data.cards.push({id:Date.now(), name:n, limit:l, cutoffDay:c, color:cl, paidThisMonth:false, expenses:[]}); toggleModal('modalAddCard'); saveData(); } }
+        function deleteCard(id) { data.cards = data.cards.filter(c => c.id !== id); saveData(); }
+        function deleteCardExpense(cid, eid) { const c = data.cards.find(x => x.id === cid); if (c) { c.expenses = c.expenses.filter(e => e.id !== eid); saveData(); } }
+        function openCardExpenseModal(id) { document.getElementById('activeCardId').value=id; toggleModal('modalCardExpense'); }
+        function addExpenseToCard() { const id = parseInt(document.getElementById('activeCardId').value), t = document.getElementById('cardExpenseType').value, d = document.getElementById('cardExpenseDesc').value, a = parseFloat(document.getElementById('cardExpenseAmount').value), m = t==='msi'?parseInt(document.getElementById('cardMSIMonths').value):1; const c = data.cards.find(x => x.id===id); if(c && d && a){ c.expenses.push({id:Date.now(), type:t, desc:d, totalAmount:a, totalMonths:m, monthsPaid:0, isActive:true}); toggleModal('modalCardExpense'); saveData(); } }
+        function payCardMonth(id, a) { const c = data.cards.find(x => x.id===id); if(c && !c.paidThisMonth){ c.paidThisMonth=true; data.balance -= a; saveData(); } }
+        function updateInvestmentAmount(n, v) { const i = data.investments.find(x => x.name===n); if(i){ i.currentAmount=parseFloat(v) || 0; saveData(); } }
+        function addNewInvestmentType() { const n = document.getElementById('investName').value, a = parseFloat(document.getElementById('investAmount').value); if(n && !isNaN(a)){ data.investments.push({name:n, currentAmount:a, prevMonthAmount:a}); document.getElementById('investName').value=''; document.getElementById('investAmount').value=''; saveData(); } }
+        function updateAmortizationCell(id, cl, v) { const p = data.landPayment.payments.find(x => x.id===id); if(p && !p.isPaid){ p[cl]=parseFloat(v)||0; saveData(); } }
+        function markPaymentPaid(id) { const p = data.landPayment.payments.find(x => x.id===id); if(p && !p.isPaid){ p.isPaid=true; p.actualDate=new Date().toISOString().split('T')[0]; saveData(); } }
+        function updateTotalDebt(v) { data.landPayment.totalDebt=parseFloat(v)||0; saveData(); }
+        function toggleCasaYear(y) { data.casaCollapsedStates[y]=!data.casaCollapsedStates[y]; renderCasaTab(); }
+        function updateCasaAmount(y, i, v) { data.casa.years[y][i].amount=parseFloat(v)||0; saveData(); }
+        function toggleCasaPaid(y, i) { data.casa.years[y][i].paid=!data.casa.years[y][i].paid; saveData(); renderCasaTab(); }
+
+        function downloadCSV(idx) { const h = data.history[data.history.length - 1 - idx]; if(!h) return; let c = "\uFEFFConcepto,Monto\nReporte: " + h.monthName + " " + h.year + "\n\nSaldo Inicial," + h.previousMonthBalance + "\nSaldo Final," + h.finalBalance + "\n\nINGRESOS\n"; (h.incomes||[]).forEach(i => c += i.desc + "," + i.amount + "\n"); const b = new Blob([c], { type: 'text/csv;charset=utf-8;' }); const l = document.createElement("a"); l.href = URL.createObjectURL(b); l.download = "Reporte_" + h.monthName + ".csv"; l.click(); }
+        function closeMonth() { showCustomConfirm('Cerrar Mes', `¿Archivar datos?`, (ok) => { if (!ok) return; data.investments.forEach(inv => { inv.prevMonthAmount = inv.currentAmount; }); const arch = JSON.parse(JSON.stringify(data)); arch.monthName = months[data.monthIndex]; arch.finalBalance = data.balance; data.history.push(arch); data.monthIndex = (data.monthIndex + 1) % 12; if (data.monthIndex === 0) data.year++; data.previousMonthBalance = data.balance; data.incomes = []; data.dailyExpenses = []; data.fixedExpenses.forEach(e => e.paid = false); data.cards.forEach(c => { c.paidThisMonth = false; c.expenses.forEach(e => { if (e.type === 'msi') { e.monthsPaid++; if (e.monthsPaid >= e.totalMonths) e.isActive = false; } else { e.isActive = false; } }); }); saveData(); switchTab('ingresos'); }); }
+        function resetAllData() { showCustomConfirm('Borrar Todo', '¿Confirmas?', (ok) => { if (ok) { localStorage.removeItem('laloFinanzasData'); location.reload(); } }); }
+        
+        function updateUI() {
+            const dateD = document.getElementById('currentMonthDisplay'); if(dateD) dateD.textContent = `${months[data.monthIndex]} ${data.year}`;
+            const balD = document.getElementById('globalBalance'); if(balD) { balD.textContent = formatCurrency(data.balance); balD.className = `text-3xl font-black ${data.balance >= 0 ? 'text-green-600' : 'text-red-600'}`; }
+            renderIncomeList(); renderEgresosUI(); renderInvestmentUI(); renderExpensesSummary(); renderTerrenoTab(); renderCasaTab(); renderHistory();
+        }
+
+        function switchTab(tId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('button[id^="tab-"]').forEach(el => el.classList.remove('border-green-600','border-red-600','border-amber-600','border-blue-600','border-lime-600','border-yellow-600','text-green-600','text-red-600','text-amber-600','text-blue-600','text-lime-600','text-yellow-600','border-transparent','text-gray-500'));
+            const t = document.getElementById(tId); if(t) t.classList.add('active');
+            const b = document.getElementById(`tab-${tId}`); const clr = {ingresos:'green',egresos:'red',casa:'amber',inversion:'blue',terreno:'lime',historico:'yellow'};
+            if(b) b.classList.add(`border-${clr[tId]}-600`,`text-${clr[tId]}-600`);
+            updateUI();
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('laloFinanzasData');
+            if (saved) { try { data = JSON.parse(saved); if (!data.casa || !data.casa.years) initializeCasaData(); if (!data.landPayment || !data.landPayment.payments) initializePayments(); } catch(e) { console.error("Error"); } } else { initializeCasaData(); initializePayments(); }
+            applyTheme();
+            updateUI();
+        }
+
+        window.onload = loadData;
+    </script>
+
+    <!-- PWA: Offline Indicator -->
+    <div id="offline-indicator">
+        &#x26A1; Sin conexion - Datos guardados localmente disponibles
+    </div>
+
+    <!-- PWA: Install Banner -->
+    <div id="pwa-banner">
+        <div>
+            <div class="banner-text">Instalar Finanzas Lalo</div>
+            <div class="banner-sub">Acceso rapido desde tu pantalla de inicio</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+            <button id="pwa-banner-install">Instalar</button>
+            <button id="pwa-banner-dismiss">X</button>
+        </div>
+    </div>
+
+    <script>
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function() {
+            navigator.serviceWorker.register("./sw.js", { scope: "./" })
+                .then(function(reg) {
+                    console.log("[PWA] Service Worker activo:", reg.scope);
+                })
+                .catch(function(err) {
+                    console.warn("[PWA] SW error:", err);
+                });
+        });
+    }
+
+    var offlineBar = document.getElementById("offline-indicator");
+    function updateOnlineStatus() {
+        if (offlineBar) {
+            if (!navigator.onLine) {
+                offlineBar.classList.add("visible");
+            } else {
+                offlineBar.classList.remove("visible");
+            }
+        }
+    }
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+    setTimeout(updateOnlineStatus, 500);
+
+    var deferredInstallPrompt = null;
+    var pwaBanner = document.getElementById("pwa-banner");
+    var pwaInstallBtn = document.getElementById("pwa-banner-install");
+    var pwaDismissBtn = document.getElementById("pwa-banner-dismiss");
+
+    window.addEventListener("beforeinstallprompt", function(e) {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        if (!isStandalone && pwaBanner) {
+            setTimeout(function() { pwaBanner.classList.add("visible"); }, 4000);
+        }
+    });
+
+    if (pwaInstallBtn) {
+        pwaInstallBtn.addEventListener("click", function() {
+            if (!deferredInstallPrompt) return;
+            if (pwaBanner) pwaBanner.classList.remove("visible");
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(function(result) {
+                console.log("[PWA] Resultado:", result.outcome);
+                deferredInstallPrompt = null;
+            });
+        });
+    }
+
+    if (pwaDismissBtn) {
+        pwaDismissBtn.addEventListener("click", function() {
+            if (pwaBanner) pwaBanner.classList.remove("visible");
+        });
+    }
+
+    window.addEventListener("appinstalled", function() {
+        if (pwaBanner) pwaBanner.classList.remove("visible");
+        deferredInstallPrompt = null;
+    });
+
+    function syncThemeColor() {
+        var meta = document.getElementById("metaThemeColor");
+        if (!meta) return;
+        var isDark = document.documentElement.classList.contains("dark");
+        meta.setAttribute("content", isDark ? "#0f172a" : "#1e40af");
+    }
+    var themeObserver = new MutationObserver(syncThemeColor);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    syncThemeColor();
+    </script>
+
+</body>
+</html>
